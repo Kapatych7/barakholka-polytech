@@ -13,6 +13,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import ru.mospolytech.barakholka.R
 import ru.mospolytech.barakholka.data.AdDetails
+import ru.mospolytech.barakholka.data.MarketplaceApi
 import ru.mospolytech.barakholka.data.Offer
 import ru.mospolytech.barakholka.data.Option
 
@@ -58,16 +59,11 @@ data class FeedFilters(
 
 data class Dictionaries(val categories: List<Option>, val locations: List<Option>)
 
-private suspend fun ru.mospolytech.barakholka.data.MarketplaceApi.dictionaries(): Dictionaries = coroutineScope {
+internal suspend fun MarketplaceApi.dictionaries(): Dictionaries = coroutineScope {
     val categories = async { categories().items }
     val locations = async { locations().items }
     Dictionaries(categories.await(), locations.await())
 }
-
-internal fun loadDictionaries(
-    request: ScreenRequest<Dictionaries>,
-    service: ru.mospolytech.barakholka.data.MarketplaceApi,
-) = request.run { service.dictionaries() }
 
 class FeedViewModel(application: Application) : MarketplaceModel(application) {
     val page = PagedList<Offer>(viewModelScope, Offer::id)
@@ -91,7 +87,7 @@ class FeedViewModel(application: Application) : MarketplaceModel(application) {
 
 class FiltersViewModel(application: Application) : MarketplaceModel(application) {
     val options = ScreenRequest<Dictionaries>(viewModelScope)
-    fun load() = loadDictionaries(options, api)
+    fun load() = options.run { api.dictionaries() }
 }
 
 class AdViewModel(application: Application) : MarketplaceModel(application) {

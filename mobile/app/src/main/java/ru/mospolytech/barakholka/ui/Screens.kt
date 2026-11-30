@@ -8,22 +8,11 @@ import androidx.navigation.fragment.findNavController
 import ru.mospolytech.barakholka.R
 
 open class PlaceholderViewModel(val title: String) : ViewModel()
-class EditorViewModel : PlaceholderViewModel("Объявление")
 class ProfileViewModel : PlaceholderViewModel("Профиль")
 class MyAdsViewModel : PlaceholderViewModel("Мои объявления")
 class ChatsViewModel : PlaceholderViewModel("Чаты")
 class ThreadViewModel : PlaceholderViewModel("Переписка")
 class ComplaintViewModel : PlaceholderViewModel("Жалоба")
-
-class EditorFragment : ScreenFragment("Редактор") {
-    private val model by viewModels<EditorViewModel>()
-    override fun render(content: LinearLayout) {
-        content.heading(if (adId == 0) "Новое объявление" else "Редактирование")
-        content.action("Сохранить") {
-            if (adId == 0) sampleAd(R.id.ad) else findNavController().popBackStack()
-        }
-    }
-}
 
 class ProfileFragment : ScreenFragment("Профиль") {
     private val model by viewModels<ProfileViewModel>()
