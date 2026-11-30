@@ -1,25 +1,40 @@
-# mobile — Android-клиент
+# Android-клиент «Барахолка Политех»
 
-Здесь будет проект Android Studio (Kotlin).
+Приложение Kotlin + Android Views. Минимальная версия Android — 8.0 (API 26). Модуль `app` содержит экраны с ViewModel и навигацию.
 
-## Как создать проект (делает frontend-разработчик)
+## Сборка
 
-1. Android Studio → **New Project** → *Empty Views Activity* (или *Empty Activity* для Compose).
-2. **Save location**: эта папка `mobile/` (корень Gradle-проекта должен быть прямо здесь — рядом с `gradlew`).
-3. Package name: `ru.mospolytech.barakholka`, язык Kotlin, Minimum SDK — 26.
-4. Закоммитить в ветку `feature/<id>-android-init`, открыть PR в `develop`.
+Из этой папки с установленными JDK 17+ и Android SDK 36:
 
-После появления `gradlew` CI (`.github/workflows/mobile.yml`) начнёт автоматически собирать приложение.
+```sh
+./gradlew :app:assembleDebug
+```
 
-## Рекомендуемые библиотеки
+Для эмулятора по умолчанию используется `http://10.0.2.2:8000/api/v1/`. Адрес можно передать параметром `-PapiBaseUrl=https://example.org/api/v1/`. Незашифрованное подключение разрешено в debug-сборке.
 
-- Retrofit + OkHttp + kotlinx.serialization / Moshi — запросы к API
-- Kotlin Coroutines + ViewModel (MVVM)
-- Coil — загрузка изображений
-- Navigation Component
+## Экраны MVP
 
-## Подключение к бэкенду
+```mermaid
+flowchart TB
+    Login[Вход] <--> Register[Регистрация]
+    Login --> Feed[Лента]
+    Register --> Feed
+    Feed <--> Filters[Фильтры]
+    Feed --> Ad[Карточка объявления]
+    Feed <--> Chats[Чаты]
+    Feed <--> Profile[Профиль]
+    Feed <--> New[Новое объявление]
+    Chats <--> Profile
+    Chats <--> New
+    Profile <--> New
+    Profile --> MyAds[Мои объявления]
+    MyAds --> Ad
+    Ad --> Edit[Редактор своего объявления]
+    New --> Ad
+    Ad --> Thread[Переписка]
+    Chats --> Thread
+    Ad --> Complaint[Жалоба на объявление]
+    Profile -->|Выход| Login
+```
 
-- Эмулятор Android: `http://10.0.2.2:8000/api/v1/`
-- Реальный телефон в той же Wi-Fi-сети: `http://<IP-компьютера>:8000/api/v1/`
-- Описание API: `http://localhost:8000/docs` (Swagger)
+Основные вкладки — лента, создание объявления, чаты и профиль. Кнопка «Назад» на вложенном экране возвращает пользователя туда, откуда он пришёл.

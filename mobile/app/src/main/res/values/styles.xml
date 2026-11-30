@@ -1,0 +1,20 @@
+<resources>
+    <style name="Theme.Barakholka" parent="Theme.Material3.Light.NoActionBar">
+        <item name="colorPrimary">#00594D</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorPrimaryContainer">#B9ECDD</item>
+        <item name="colorOnPrimaryContainer">#002C24</item>
+        <item name="colorSecondaryContainer">#C9E7DE</item>
+        <item name="colorOnSecondaryContainer">#122D27</item>
+        <item name="android:colorBackground">#F7FAF8</item>
+        <item name="colorSurface">#F7FAF8</item>
+        <item name="colorOnSurface">#182B25</item>
+        <item name="colorOnSurfaceVariant">#425A53</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+    </style>
+
+    <string name="app_name">Барахолка Политех</string>
+
+    <item name="nav_host" type="id" />
+</resources>

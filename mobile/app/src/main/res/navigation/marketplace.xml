@@ -1,0 +1,25 @@
+<navigation xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/marketplace" app:startDestination="@id/auth">
+    <navigation android:id="@+id/auth" app:startDestination="@id/login">
+        <fragment android:id="@+id/login" android:name="ru.mospolytech.barakholka.ui.LoginFragment" />
+        <fragment android:id="@+id/register" android:name="ru.mospolytech.barakholka.ui.RegisterFragment" />
+    </navigation>
+    <fragment android:id="@+id/feed" android:name="ru.mospolytech.barakholka.ui.FeedFragment" />
+    <fragment android:id="@+id/filters" android:name="ru.mospolytech.barakholka.ui.FiltersFragment" />
+    <fragment android:id="@+id/ad" android:name="ru.mospolytech.barakholka.ui.AdFragment">
+        <argument android:name="adId" app:argType="integer" />
+    </fragment>
+    <fragment android:id="@+id/editor" android:name="ru.mospolytech.barakholka.ui.EditorFragment">
+        <argument android:name="adId" app:argType="integer" android:defaultValue="0" />
+    </fragment>
+    <fragment android:id="@+id/profile" android:name="ru.mospolytech.barakholka.ui.ProfileFragment" />
+    <fragment android:id="@+id/myAds" android:name="ru.mospolytech.barakholka.ui.MyAdsFragment" />
+    <fragment android:id="@+id/chats" android:name="ru.mospolytech.barakholka.ui.ChatsFragment" />
+    <fragment android:id="@+id/thread" android:name="ru.mospolytech.barakholka.ui.ThreadFragment">
+        <argument android:name="chatId" app:argType="integer" />
+    </fragment>
+    <fragment android:id="@+id/complaint" android:name="ru.mospolytech.barakholka.ui.ComplaintFragment">
+        <argument android:name="adId" app:argType="integer" />
+    </fragment>
+</navigation>
