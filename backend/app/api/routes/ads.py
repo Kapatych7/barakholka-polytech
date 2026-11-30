@@ -8,7 +8,7 @@ from sqlalchemy import or_, select
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.errors import AppError
-from app.models import Advertisement, Complaint
+from app.models import Advertisement
 from app.schemas import AdCreate, AdDetail, AdFeedPage, AdOut, AdStatusOut, AdUpdate
 from app.schemas.complaints import ComplaintCreate, ComplaintOut
 from app.services import ads as svc
@@ -196,5 +196,5 @@ router.add_api_route(
     status_code=status.HTTP_201_CREATED,
     summary="Подача жалобы на объявление",
 )
-def report_ad(ad_id: int, data: ComplaintCreate, db: DbSession, user: CurrentUser) -> Complaint:
-    return submit_complaint(db, user, ad_id, data)
+def report_ad(ad_id: int, data: ComplaintCreate, db: DbSession, user: CurrentUser) -> ComplaintOut:
+    return ComplaintOut.model_validate(submit_complaint(db, user, ad_id, data))
