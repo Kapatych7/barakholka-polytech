@@ -13,6 +13,9 @@ import android.widget.TextView
 import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
 import com.google.android.material.R as MaterialR
@@ -20,7 +23,8 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
-import ru.mospolytech.barakholka.R
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.launch
 
 abstract class ScreenFragment(private val title: String, private val back: Boolean = false) : Fragment() {
     protected val adId: Int get() = arguments?.getInt("adId") ?: 0
@@ -29,7 +33,7 @@ abstract class ScreenFragment(private val title: String, private val back: Boole
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         val context = requireContext()
         val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        if (back) {
+        if (showBack()) {
             val toolbar = MaterialToolbar(context).apply {
                 setTitle(this@ScreenFragment.title)
                 setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
@@ -66,10 +70,14 @@ abstract class ScreenFragment(private val title: String, private val back: Boole
         findNavController().navigate(destination, args, NavOptions.Builder().setLaunchSingleTop(true).build())
     }
 
-    protected fun enterMarketplace() {
-        findNavController().navigate(
-            R.id.feed, null, NavOptions.Builder().setPopUpTo(R.id.auth, true).setLaunchSingleTop(true).build(),
-        )
+    protected open fun showBack(): Boolean = back
+
+    protected fun <T> watch(flow: Flow<T>, render: (T) -> Unit) {
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                flow.collect { render(it) }
+            }
+        }
     }
 
     protected fun sampleAd(destination: Int) = go(destination, bundleOf("adId" to 1))

@@ -9,9 +9,14 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.fragment.app.FragmentContainerView
 import androidx.fragment.app.commitNow
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
 import com.google.android.material.bottomnavigation.BottomNavigationView
+import kotlinx.coroutines.launch
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -49,6 +54,23 @@ class MainActivity : AppCompatActivity() {
             val showTab = item != null && (destination.id != R.id.editor || args?.getInt("adId", 0) == 0)
             tabs.visibility = if (showTab) View.VISIBLE else View.GONE
             if (showTab) item?.isChecked = true
+        }
+        val sessions = (application as MarketplaceApplication).sessions
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                sessions.session.collect { session ->
+                    val current = controller.currentDestination ?: return@collect
+                    val inAuth = current.hierarchy.any { it.id == R.id.auth }
+                    when {
+                        session != null && inAuth -> controller.navigate(
+                            R.id.feed, null, NavOptions.Builder().setPopUpTo(R.id.auth, true).build(),
+                        )
+                        session == null && !inAuth -> controller.navigate(
+                            R.id.auth, null, NavOptions.Builder().setPopUpTo(R.id.marketplace, false).build(),
+                        )
+                    }
+                }
+            }
         }
         tabs.setOnItemSelectedListener { item ->
             if (controller.currentDestination?.id != item.itemId) {

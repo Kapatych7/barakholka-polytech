@@ -8,8 +8,6 @@ import androidx.navigation.fragment.findNavController
 import ru.mospolytech.barakholka.R
 
 open class PlaceholderViewModel(val title: String) : ViewModel()
-class LoginViewModel : PlaceholderViewModel("Вход")
-class RegisterViewModel : PlaceholderViewModel("Регистрация")
 class FeedViewModel : PlaceholderViewModel("Лента")
 class FiltersViewModel : PlaceholderViewModel("Фильтры")
 class AdViewModel : PlaceholderViewModel("Объявление")
@@ -19,23 +17,6 @@ class MyAdsViewModel : PlaceholderViewModel("Мои объявления")
 class ChatsViewModel : PlaceholderViewModel("Чаты")
 class ThreadViewModel : PlaceholderViewModel("Переписка")
 class ComplaintViewModel : PlaceholderViewModel("Жалоба")
-
-class LoginFragment : ScreenFragment("Вход") {
-    private val model by viewModels<LoginViewModel>()
-    override fun render(content: LinearLayout) {
-        content.heading(model.title)
-        content.action("Войти") { enterMarketplace() }
-        content.action("Регистрация", secondary = true) { go(R.id.register) }
-    }
-}
-
-class RegisterFragment : ScreenFragment("Регистрация", back = true) {
-    private val model by viewModels<RegisterViewModel>()
-    override fun render(content: LinearLayout) {
-        content.heading(model.title)
-        content.action("Создать аккаунт") { enterMarketplace() }
-    }
-}
 
 class FeedFragment : ScreenFragment("Лента") {
     private val model by viewModels<FeedViewModel>()
