@@ -8,9 +8,11 @@ from sqlalchemy import or_, select
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.errors import AppError
-from app.models import Advertisement
+from app.models import Advertisement, Complaint
 from app.schemas import AdCreate, AdDetail, AdFeedPage, AdOut, AdStatusOut, AdUpdate
+from app.schemas.complaints import ComplaintCreate, ComplaintOut
 from app.services import ads as svc
+from app.services.complaints import submit_complaint
 
 router = APIRouter(prefix="/ads", tags=["Объявления"])
 
@@ -186,3 +188,13 @@ router.add_api_route(
     response_model=AdStatusOut,
     summary="Архивирование (active/closed → archived)",
 )
+
+
+@router.post(
+    "/{ad_id}/complaints",
+    response_model=ComplaintOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Подача жалобы на объявление",
+)
+def report_ad(ad_id: int, data: ComplaintCreate, db: DbSession, user: CurrentUser) -> Complaint:
+    return submit_complaint(db, user, ad_id, data)

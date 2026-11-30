@@ -80,6 +80,7 @@ ruff check . && ruff format --check .
 | GET | `/ads` | Лента: фильтры `category_id`, `location_id`, `min_price`, `max_price`, `q`, сортировка `sort`, пагинация `limit`/`offset` |
 | POST | `/ads` | Создание объявления |
 | GET | `/ads/{id}` | Карточка объявления |
+| POST | `/ads/{id}/complaints` | Пожаловаться на чужое активное объявление |
 | PATCH | `/ads/{id}` | Редактирование (только переданные поля) |
 | POST | `/ads/{id}/close` | Закрыть (active → closed) |
 | POST | `/ads/{id}/reopen` | Открыть снова (closed → active) |
