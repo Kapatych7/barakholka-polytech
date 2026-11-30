@@ -2,11 +2,12 @@
 
 from typing import Annotated
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, Request
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
 from app.core.errors import AppError
+from app.media import public_image_url
 from app.models import AD_STATUSES, Advertisement, User
 from app.schemas import MyAdPage, UserProfile
 from app.services import ads as svc
@@ -21,6 +22,7 @@ def me(user: CurrentUser) -> User:
 
 @router.get("/me/ads", response_model=MyAdPage, summary="Мои объявления (все статусы)")
 def my_ads(
+    request: Request,
     db: DbSession,
     user: CurrentUser,
     status: Annotated[str | None, Query(description="active | closed | archived | hidden")] = None,
@@ -41,7 +43,7 @@ def my_ads(
             "price": ad.price,
             "status": ad.status,
             "location_id": ad.location_id,
-            "main_image_url": main_image_url,
+            "main_image_url": public_image_url(request, main_image_url),
             "created_at": ad.created_at,
         }
         for ad, main_image_url in rows

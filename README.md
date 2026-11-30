@@ -81,10 +81,15 @@ ruff check . && ruff format --check .
 | POST | `/ads` | Создание объявления |
 | GET | `/ads/{id}` | Карточка объявления |
 | PATCH | `/ads/{id}` | Редактирование (только переданные поля) |
+| POST | `/ads/{id}/images` | Загрузить JPEG, PNG или WebP в поле `file` (до 10 МБ, до 10 фото) |
+| DELETE | `/ads/{id}/images/{image_id}` | Удалить фото; если удалено главное, выбрать другое |
+| PATCH | `/ads/{id}/images/{image_id}/main` | Назначить фото главным |
 | POST | `/ads/{id}/close` | Закрыть (active → closed) |
 | POST | `/ads/{id}/reopen` | Открыть снова (closed → active) |
 | POST | `/ads/{id}/archive` | В архив (active/closed → archived) |
 | GET | `/health` | Проверка работы сервера и БД |
+
+Фото доступны по ссылкам `/media/ads/…` без токена. Файлы хранятся в `MEDIA_DIR` (по умолчанию `uploads/`). Docker Compose сохраняет их в томе `uploads`.
 
 Ошибки всегда приходят в одном формате:
 

@@ -3,16 +3,19 @@
 from decimal import Decimal, InvalidOperation
 from typing import Annotated
 
-from fastapi import APIRouter, Query, status
+from fastapi import APIRouter, Query, Request, status
 from sqlalchemy import or_, select
 
 from app.api.deps import CurrentUser, DbSession
+from app.api.routes import images
 from app.core.errors import AppError
+from app.media import public_image_url
 from app.models import Advertisement
 from app.schemas import AdCreate, AdDetail, AdFeedPage, AdOut, AdStatusOut, AdUpdate
 from app.services import ads as svc
 
 router = APIRouter(prefix="/ads", tags=["Объявления"])
+router.include_router(images.router)
 
 Limit = Annotated[int, Query(ge=1, le=100, description="Количество записей (1–100)")]
 Offset = Annotated[int, Query(ge=0, description="Смещение")]
@@ -58,6 +61,7 @@ def _escape_like(text: str) -> str:
 
 @router.get("", response_model=AdFeedPage, summary="Лента объявлений с фильтрами")
 def feed(
+    request: Request,
     db: DbSession,
     _: CurrentUser,
     category_id: Annotated[str | None, Query(description="Фильтр по категории")] = None,
@@ -108,7 +112,7 @@ def feed(
             "title": ad.title,
             "price": ad.price,
             "status": ad.status,
-            "main_image_url": main_image_url,
+            "main_image_url": public_image_url(request, main_image_url),
             "created_at": ad.created_at,
         }
         for ad, main_image_url in rows
@@ -128,9 +132,12 @@ def create_ad(data: AdCreate, db: DbSession, user: CurrentUser) -> Advertisement
 
 
 @router.get("/{ad_id}", response_model=AdDetail, summary="Карточка объявления")
-def get_ad(ad_id: int, db: DbSession, user: CurrentUser) -> Advertisement:
+def get_ad(ad_id: int, request: Request, db: DbSession, user: CurrentUser) -> AdDetail:
     """Автор видит своё объявление в любом статусе, остальные — только active."""
-    return svc.get_ad_for_viewer(db, ad_id, user)
+    ad = AdDetail.model_validate(svc.get_ad_for_viewer(db, ad_id, user))
+    for image in ad.images:
+        image.image_url = public_image_url(request, image.image_url)
+    return ad
 
 
 @router.patch("/{ad_id}", response_model=AdOut, summary="Редактирование объявления")

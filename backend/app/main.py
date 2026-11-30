@@ -5,6 +5,7 @@ from app.api.deps import DbSession
 from app.api.routes import ads, auth, dictionaries, users
 from app.core.config import settings
 from app.core.errors import register_error_handlers
+from app.media import router as media_router
 
 app = FastAPI(
     title=settings.app_name,
@@ -27,3 +28,4 @@ def health(db: DbSession) -> dict[str, str]:
 
 
 app.include_router(api)
+app.include_router(media_router)
