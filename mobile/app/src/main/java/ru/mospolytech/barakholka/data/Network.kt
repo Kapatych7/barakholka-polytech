@@ -32,7 +32,7 @@ internal class InputError(message: String) : IllegalArgumentException(message)
 
 internal fun Exception.displayMessage(): String = when (this) {
     is HttpException -> {
-        val payload = response()?.errorBody()?.use { it.string() }
+        val payload = runCatching { response()?.errorBody()?.use { it.string() } }.getOrNull()
         val message = payload?.let {
             runCatching { JSONObject(it).getJSONObject("error").getString("message") }.getOrNull()
         }

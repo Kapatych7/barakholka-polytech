@@ -1,7 +1,6 @@
 package ru.mospolytech.barakholka.ui
 
 import android.app.Application
-import android.content.Intent
 import android.net.Uri
 import android.text.InputType
 import android.widget.LinearLayout
@@ -135,10 +134,6 @@ class EditorViewModel(application: Application) : MarketplaceModel(application) 
 class EditorFragment : ScreenFragment("Редактирование") {
     private val model by viewModels<EditorViewModel>()
     private val choosePhotos = registerForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
-        val resolver = context?.contentResolver ?: return@registerForActivityResult
-        for (uri in uris) {
-            runCatching { resolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        }
         model.addPhotos(uris)
     }
 

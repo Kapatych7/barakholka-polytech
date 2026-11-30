@@ -11,7 +11,6 @@
         <item name="colorOnSurface">#182B25</item>
         <item name="colorOnSurfaceVariant">#425A53</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:windowLightNavigationBar">true</item>
     </style>
 
     <string name="app_name">Барахолка Политех</string>

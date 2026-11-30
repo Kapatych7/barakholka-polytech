@@ -10,7 +10,6 @@ import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.core.os.bundleOf
 import androidx.core.view.ViewCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
@@ -89,7 +88,6 @@ abstract class ScreenFragment(private val title: String, private val back: Boole
         }
     }
 
-    protected fun sampleAd(destination: Int) = go(destination, bundleOf("adId" to 1))
 }
 
 fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()

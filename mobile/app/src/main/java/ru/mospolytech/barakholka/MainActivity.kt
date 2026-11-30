@@ -22,6 +22,7 @@ class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
+        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = true
 
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         val contents = FragmentContainerView(this).apply { id = R.id.nav_host }
