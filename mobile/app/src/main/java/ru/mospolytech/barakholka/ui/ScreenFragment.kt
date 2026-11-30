@@ -23,12 +23,15 @@ import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.button.MaterialButton
 import com.google.android.material.card.MaterialCardView
 import com.google.android.material.color.MaterialColors
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
 
 abstract class ScreenFragment(private val title: String, private val back: Boolean = false) : Fragment() {
     protected val adId: Int get() = arguments?.getInt("adId") ?: 0
     private var page: LinearLayout? = null
+    protected var scrollFrame: ScrollView? = null
+        private set
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         val context = requireContext()
@@ -51,6 +54,8 @@ abstract class ScreenFragment(private val title: String, private val back: Boole
             addView(content, ViewGroup.LayoutParams(-1, -2))
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        createFooter(context)?.let { root.addView(it, LinearLayout.LayoutParams(-1, -2)) }
+        scrollFrame = scroll
         page = content
         return root
     }
@@ -61,6 +66,7 @@ abstract class ScreenFragment(private val title: String, private val back: Boole
 
     override fun onDestroyView() {
         page = null
+        scrollFrame = null
         super.onDestroyView()
     }
 
@@ -71,12 +77,15 @@ abstract class ScreenFragment(private val title: String, private val back: Boole
     }
 
     protected open fun showBack(): Boolean = back
+    protected open fun createFooter(context: Context): View? = null
 
     protected fun <T> watch(flow: Flow<T>, render: (T) -> Unit) {
+        repeatWhenVisible { flow.collect { render(it) } }
+    }
+
+    protected fun repeatWhenVisible(action: suspend CoroutineScope.() -> Unit) {
         viewLifecycleOwner.lifecycleScope.launch {
-            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                flow.collect { render(it) }
-            }
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED, action)
         }
     }
 
