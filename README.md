@@ -80,6 +80,7 @@ ruff check . && ruff format --check .
 | GET | `/ads` | Лента: фильтры `category_id`, `location_id`, `min_price`, `max_price`, `q`, сортировка `sort`, пагинация `limit`/`offset` |
 | POST | `/ads` | Создание объявления |
 | GET | `/ads/{id}` | Карточка объявления |
+| POST | `/ads/{id}/complaints` | Пожаловаться на чужое активное объявление |
 | PATCH | `/ads/{id}` | Редактирование (только переданные поля) |
 | POST | `/ads/{id}/images` | Загрузить JPEG, PNG или WebP в поле `file` (до 10 МБ, до 10 фото) |
 | DELETE | `/ads/{id}/images/{image_id}` | Удалить фото; если удалено главное, выбрать другое |
