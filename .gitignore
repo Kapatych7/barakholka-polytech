@@ -15,6 +15,7 @@ venv/
 .ruff_cache/
 .coverage
 htmlcov/
+uploads/
 
 # --- mobile (Android) ---
 *.iml
