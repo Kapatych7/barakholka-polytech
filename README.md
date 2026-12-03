@@ -87,6 +87,12 @@ ruff check . && ruff format --check .
 | POST | `/ads/{id}/close` | Закрыть (active → closed) |
 | POST | `/ads/{id}/reopen` | Открыть снова (closed → active) |
 | POST | `/ads/{id}/archive` | В архив (active/closed → archived) |
+| POST | `/ads/{id}/chats` | Создать или открыть чат по объявлению (201 / 200) |
+| GET | `/chats` | Мои чаты с последним сообщением и числом непрочитанных |
+| GET | `/chats/{id}` | Информация о чате и его участниках |
+| GET | `/chats/{id}/messages` | История сообщений, сначала новые |
+| POST | `/chats/{id}/messages` | Отправить сообщение |
+| PATCH | `/chats/{id}/read` | Прочитать входящие по `last_read_message_id` включительно |
 | GET | `/health` | Проверка работы сервера и БД |
 
 Фото доступны по ссылкам `/media/ads/…` без токена. Файлы хранятся в `MEDIA_DIR` (по умолчанию `uploads/`). Docker Compose сохраняет их в томе `uploads`.

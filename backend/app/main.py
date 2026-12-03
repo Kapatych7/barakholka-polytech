@@ -2,7 +2,7 @@ from fastapi import APIRouter, FastAPI
 from sqlalchemy import text
 
 from app.api.deps import DbSession
-from app.api.routes import ads, auth, dictionaries, users
+from app.api.routes import ads, auth, chats, dictionaries, users
 from app.core.config import settings
 from app.core.errors import register_error_handlers
 from app.media import router as media_router
@@ -17,6 +17,7 @@ register_error_handlers(app)
 api = APIRouter(prefix="/api/v1")
 api.include_router(auth.router)
 api.include_router(dictionaries.router)
+api.include_router(chats.router)
 api.include_router(ads.router)
 api.include_router(users.router)
 
