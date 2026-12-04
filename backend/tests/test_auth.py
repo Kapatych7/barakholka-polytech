@@ -57,6 +57,34 @@ def test_register_short_password(client):
     assert r.json()["error"]["details"]["min_length"] == 8
 
 
+def test_register_password_too_long_bytes(client):
+    for password in ("a" * 73, "я" * 37):
+        r = client.post(
+            "/api/v1/auth/register",
+            json={"email": "long@example.com", "password": password, "first_name": "A", "last_name": "B"},
+        )
+        assert_error(r, 422, "VALIDATION_ERROR")
+        assert r.json()["error"]["details"]["field"] == "password"
+
+
+def test_login_password_too_long_bytes(client):
+    register(client, email="longlogin@example.com")
+    for password in ("a" * 73, "я" * 37):
+        r = client.post("/api/v1/auth/login", json={"email": "longlogin@example.com", "password": password})
+        assert_error(r, 401, "INVALID_CREDENTIALS")
+
+
+def test_validation_multiple_errors(client):
+    r = client.post(
+        "/api/v1/auth/register",
+        json={"email": "not-an-email", "password": "short", "first_name": "", "last_name": "B"},
+    )
+    assert_error(r, 422, "VALIDATION_ERROR")
+    details = r.json()["error"]["details"]
+    assert details["field"] is not None
+    assert len(details["errors"]) >= 3
+
+
 def test_login_and_profile(client):
     reg = register(client, email="login@example.com", password="SecurePass123")
     r = client.post("/api/v1/auth/login", json={"email": "LOGIN@example.com", "password": "SecurePass123"})

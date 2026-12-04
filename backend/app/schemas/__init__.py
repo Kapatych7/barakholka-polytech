@@ -4,7 +4,17 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, PlainSerializer, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    PlainSerializer,
+    StringConstraints,
+    field_validator,
+)
+
+from app.core.security import MAX_PASSWORD_BYTES
 
 
 def _iso_utc(value: datetime) -> str:
@@ -44,9 +54,16 @@ class Pagination(BaseModel):
 
 class UserCreate(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
+    password: str = Field(min_length=8, max_length=MAX_PASSWORD_BYTES)
     first_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
     last_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+
+    @field_validator("password")
+    @classmethod
+    def check_password_bytes(cls, value: str) -> str:
+        if len(value.encode()) > MAX_PASSWORD_BYTES:
+            raise ValueError(f"Пароль не должен превышать {MAX_PASSWORD_BYTES} байт")
+        return value
 
 
 class UserLogin(BaseModel):

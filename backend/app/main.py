@@ -1,4 +1,7 @@
+import logging
+
 from fastapi import APIRouter, FastAPI
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 
 from app.api.deps import DbSession
@@ -6,11 +9,23 @@ from app.api.routes import ads, auth, dictionaries, users
 from app.core.config import settings
 from app.core.errors import register_error_handlers
 
+logger = logging.getLogger(__name__)
+if settings.jwt_secret in ("change-me", "dev-secret-change-me", ""):
+    logger.warning("Используется небезопасный JWT_SECRET по умолчанию — задайте его в .env")
+
 app = FastAPI(
     title=settings.app_name,
     version="0.2.0",
     description="API мобильного приложения «Барахолка Политех». Контракт: Rest_api_mvp (issue #3).",
 )
+if settings.cors_origins:
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origins,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
 register_error_handlers(app)
 
 api = APIRouter(prefix="/api/v1")
