@@ -16,10 +16,30 @@ import retrofit2.http.QueryMap
 data class LoginRequest(val email: String, val password: String)
 data class RegisterRequest(val email: String, val password: String, val firstName: String, val lastName: String)
 data class AuthResult(val user: Person, val accessToken: String)
-data class Person(val id: Int, val firstName: String, val lastName: String, val email: String?) {
-    val fullName: String get() = "$firstName $lastName"
+data class Person(
+    val id: Int,
+    val firstName: String,
+    val lastName: String,
+    val email: String? = null,
+    val createdAt: String? = null,
+) {
+    val fullName: String get() = "$firstName $lastName".trim()
+    val initials: String
+        get() {
+            val f = firstName.trim().firstOrNull()?.uppercaseChar()
+            val l = lastName.trim().firstOrNull()?.uppercaseChar()
+            return buildString {
+                if (f != null) append(f)
+                if (l != null) append(l)
+            }.ifEmpty { "?" }
+        }
 }
-data class Option(val id: Int, val name: String, val address: String?)
+data class Option(
+    val id: Int,
+    val name: String,
+    val address: String? = null,
+    val locationType: String? = null,
+)
 data class Items<T>(val items: List<T>)
 data class Pagination(val total: Int)
 data class Page<T>(val items: List<T>, val pagination: Pagination)
@@ -29,6 +49,9 @@ data class Offer(
     val price: String,
     val status: String,
     val mainImageUrl: String?,
+    val categoryId: Int? = null,
+    val locationId: Int? = null,
+    val createdAt: String? = null,
 )
 data class AdPhoto(val id: Int, val imageUrl: String, val isMain: Boolean)
 data class AdDetails(
@@ -41,6 +64,8 @@ data class AdDetails(
     val category: Option,
     val location: Option,
     val images: List<AdPhoto>,
+    val createdAt: String? = null,
+    val updatedAt: String? = null,
 )
 data class SaveAd(
     val title: String,
@@ -53,13 +78,20 @@ data class IdResult(val id: Int)
 data class LastMessage(val text: String, val createdAt: String)
 data class ChatListItem(
     val id: Int,
+    val adId: Int = 0,
     val adTitle: String,
     val interlocutor: Person,
     val lastMessage: LastMessage?,
     val unreadCount: Int,
 )
 data class ChatAd(val id: Int, val title: String, val price: String, val status: String)
-data class ChatDetails(val id: Int, val ad: ChatAd, val buyer: Person, val seller: Person)
+data class ChatDetails(
+    val id: Int,
+    val ad: ChatAd,
+    val buyer: Person,
+    val seller: Person,
+    val createdAt: String? = null,
+)
 data class ChatMessage(
     val id: Int,
     val chatId: Int,
