@@ -1,5 +1,7 @@
 from fastapi import APIRouter, status
+from psycopg.errors import UniqueViolation
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import DbSession
 from app.core.errors import AppError
@@ -27,7 +29,13 @@ def register(data: UserCreate, db: DbSession) -> AuthResponse:
         last_name=data.last_name,
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        db.rollback()
+        if isinstance(exc.orig, UniqueViolation) and exc.orig.diag.constraint_name == "users_email_key":
+            raise AppError(409, "EMAIL_ALREADY_EXISTS", "Почта уже зарегистрирована") from exc
+        raise
     db.refresh(user)
     return _auth_response(user)
 

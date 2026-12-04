@@ -38,18 +38,26 @@ _DEFAULT_CODES = {
 }
 
 
+def _error_field(err: dict[str, Any]) -> str | None:
+    loc = [str(p) for p in err.get("loc", ()) if p not in ("body", "query", "path")]
+    return ".".join(loc) if loc else None
+
+
 def _validation_details(exc: RequestValidationError) -> dict[str, Any]:
     errors = exc.errors()
     if not errors:
         return {}
     first = errors[0]
-    loc = [str(p) for p in first.get("loc", ()) if p not in ("body", "query", "path")]
-    details: dict[str, Any] = {"field": ".".join(loc) if loc else None, "reason": first.get("msg")}
+    details: dict[str, Any] = {"field": _error_field(first), "reason": first.get("msg")}
     ctx = first.get("ctx") or {}
     if first.get("type") == "string_too_short" and "min_length" in ctx:
         details["min_length"] = ctx["min_length"]
+    if first.get("type") == "string_too_long" and "max_length" in ctx:
+        details["max_length"] = ctx["max_length"]
     if first.get("type") == "extra_forbidden":
         details["reason"] = "Поле нельзя изменять через этот запрос"
+    if len(errors) > 1:
+        details["errors"] = [{"field": _error_field(e), "reason": e.get("msg")} for e in errors]
     return details
 
 

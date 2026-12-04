@@ -4,7 +4,17 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field, PlainSerializer, StringConstraints
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    EmailStr,
+    Field,
+    PlainSerializer,
+    StringConstraints,
+    field_validator,
+)
+
+from app.core.security import MAX_PASSWORD_BYTES
 
 
 def _iso_utc(value: datetime) -> str:
@@ -22,8 +32,10 @@ def _price_str(value: Decimal) -> str:
 UtcDatetime = Annotated[datetime, PlainSerializer(_iso_utc, return_type=str)]
 PriceOut = Annotated[Decimal, PlainSerializer(_price_str, return_type=str)]
 PriceIn = Annotated[Decimal, Field(ge=0, max_digits=10, decimal_places=2, examples=["1200.00"])]
-NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
-Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255)]
+_NUL = r"^[^\x00]*$"
+NonEmptyStr = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, pattern=_NUL)]
+Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=255, pattern=_NUL)]
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100, pattern=_NUL)]
 
 
 class ORMModel(BaseModel):
@@ -44,9 +56,16 @@ class Pagination(BaseModel):
 
 class UserCreate(BaseModel):
     email: EmailStr
-    password: str = Field(min_length=8, max_length=128)
-    first_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
-    last_name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
+    password: str = Field(min_length=8, max_length=MAX_PASSWORD_BYTES)
+    first_name: Name
+    last_name: Name
+
+    @field_validator("password")
+    @classmethod
+    def check_password_bytes(cls, value: str) -> str:
+        if len(value.encode()) > MAX_PASSWORD_BYTES:
+            raise ValueError(f"Пароль не должен превышать {MAX_PASSWORD_BYTES} байт")
+        return value
 
 
 class UserLogin(BaseModel):

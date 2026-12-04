@@ -31,7 +31,8 @@ def _read_image(file: UploadFile) -> tuple[bytes, str]:
         raise AppError(413, "FILE_TOO_LARGE", "Файл превышает 10 МБ")
 
     unsupported = AppError(415, "UNSUPPORTED_FILE_TYPE", "Загрузите корректный файл JPEG, PNG или WebP")
-    image_format = IMAGE_FORMATS.get(file.content_type or "")
+    media_type = (file.content_type or "").split(";", 1)[0].strip().lower()
+    image_format = IMAGE_FORMATS.get(media_type)
     if image_format is None:
         raise unsupported
     format_name, ext = image_format
@@ -81,6 +82,7 @@ def upload_image(db: Session, ad_id: int, user: User, file: UploadFile) -> AdIma
         db.add(image)
         db.commit()
     except Exception:
+        db.rollback()
         path.unlink(missing_ok=True)
         raise
     return image
@@ -109,6 +111,7 @@ def delete_image(db: Session, ad_id: int, image_id: int, user: User) -> None:
         db.delete(image)
         db.commit()
     except Exception:
+        db.rollback()
         if staged is not None:
             staged.rename(path)
         raise

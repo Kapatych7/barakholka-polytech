@@ -87,6 +87,7 @@ def test_ad_unavailable_for_reporter(client, other_user, complaint_url, status):
         ({}, "VALIDATION_ERROR"),
         ({"reason": "spam", "status": "accepted"}, "VALIDATION_ERROR"),
         ({"reason": "spam", "reporter_id": 1}, "VALIDATION_ERROR"),
+        ({"reason": "spam", "comment": "bad\x00text"}, "VALIDATION_ERROR"),
     ],
 )
 def test_rejects_invalid_complaint(client, other_user, complaint_url, body, code):

@@ -1,4 +1,6 @@
-from pydantic import BaseModel, ConfigDict
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, StringConstraints
 
 from app.schemas import ORMModel, UtcDatetime
 
@@ -7,7 +9,7 @@ class ComplaintCreate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     reason: str
-    comment: str | None = None
+    comment: Annotated[str, StringConstraints(pattern=r"^[^\x00]*$")] | None = None
 
 
 class ComplaintOut(ORMModel):

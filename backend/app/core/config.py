@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     jwt_secret: str = "change-me"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 60 * 24
+    cors_origins: list[str] = []
 
 
 settings = Settings()

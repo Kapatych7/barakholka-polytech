@@ -40,5 +40,10 @@ def serve_image(ad_id: int, filename: str) -> FileResponse:
     if not path.is_file():
         raise AppError(404, "IMAGE_NOT_FOUND", "Фотография не найдена")
     return FileResponse(
-        path, media_type=MEDIA_TYPES[match["ext"]], headers={"X-Content-Type-Options": "nosniff"}
+        path,
+        media_type=MEDIA_TYPES[match["ext"]],
+        headers={
+            "X-Content-Type-Options": "nosniff",
+            "Cache-Control": "public, max-age=31536000, immutable",
+        },
     )

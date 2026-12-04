@@ -55,6 +55,15 @@ def test_upload_and_serve_image(client, user, image_url, media_root, image_forma
         assert item["main_image_url"] == image["image_url"]
 
 
+def test_upload_accepts_content_type_with_params_and_case(client, user, image_url, media_root):
+    name, content, _ = image_file("PNG")
+    response = upload(client, image_url, user, (name, content, "IMAGE/PNG; charset=utf-8"))
+    assert response.status_code == 201, response.text
+    served = client.get(response.json()["image_url"])
+    assert served.status_code == 200
+    assert "immutable" in served.headers.get("cache-control", "")
+
+
 def test_parallel_uploads_obey_limit_and_assign_one_main(client, user, image_url, media_root):
     file = image_file()
     with ThreadPoolExecutor(max_workers=5) as pool:
