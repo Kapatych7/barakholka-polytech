@@ -6,13 +6,18 @@ import android.content.res.ColorStateList
 import android.text.InputType
 import android.view.Gravity
 import android.view.View
+import android.view.inputmethod.EditorInfo
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.core.os.bundleOf
+import androidx.core.view.isVisible
+import androidx.core.widget.ImageViewCompat
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.viewModels
 import androidx.lifecycle.viewModelScope
-import com.google.android.material.R as MaterialR
-import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
@@ -29,13 +34,20 @@ import ru.mospolytech.barakholka.data.ChatMessage
 import ru.mospolytech.barakholka.data.MarkRead
 import ru.mospolytech.barakholka.data.SendMessage
 import ru.mospolytech.barakholka.data.displayMessage
+import java.time.LocalDate
 
 private const val POLL_MS = 5_000L
 
 class ChatsViewModel(application: Application) : MarketplaceModel(application) {
     val page = PagedList<ChatListItem>(viewModelScope, ChatListItem::id)
 
-    fun load(reset: Boolean = true) = page.load(reset) { offset -> api.chats(offset) }
+    fun load(reset: Boolean = true) = page.load(reset) { offset ->
+        val res = api.chats(offset)
+        if (offset == 0) {
+            marketplace.unreadChatsCount.value = res.items.sumOf { it.unreadCount }
+        }
+        res
+    }
 }
 
 data class ThreadState(
@@ -70,7 +82,6 @@ class ThreadViewModel(application: Application) : MarketplaceModel(application) 
                     val messages = page.items.toMutableList()
                     if (!older && old.messages.isNotEmpty()) {
                         val known = old.messages.mapTo(mutableSetOf(), ChatMessage::id)
-                        // Recover messages between polls when a full page arrived while the app was away.
                         while (messages.size < page.pagination.total && messages.none { it.id in known }) {
                             val next = api.messages(id, messages.size).items
                             if (next.isEmpty()) break
@@ -116,10 +127,13 @@ class ThreadViewModel(application: Application) : MarketplaceModel(application) 
                         it.copy(isRead = true)
                     } else it
                 })
+                runCatching {
+                    marketplace.unreadChatsCount.value = api.chats(0).items.sumOf { it.unreadCount }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (_: Exception) {
-                // Retry when a later fetch or scroll confirms the messages are visible.
+                // Retry on next poll or scroll
             }
         }
     }
@@ -134,24 +148,51 @@ class ThreadViewModel(application: Application) : MarketplaceModel(application) 
     }
 }
 
+/**
+ * Экран 07 · Чаты
+ */
 class ChatsFragment : ScreenFragment("Чаты") {
     private val model by viewModels<ChatsViewModel>()
 
     override fun render(content: LinearLayout) = with(content) {
-        heading("Чаты")
-        action("Обновить", secondary = true) { model.load() }
-        val results = section()
+        val header = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+        header.addView(TextView(context).apply {
+            text = "Чаты"
+            applyStyle(PolytechType.HEADING_H1, PolytechColors.TEXT_PRIMARY)
+        }, LinearLayout.LayoutParams(0, -2, 1f))
+
+        val unreadLabel = TextView(context).apply {
+            applyStyle(PolytechType.CAPTION_REGULAR, PolytechColors.TEXT_ACCENT)
+            isVisible = false
+        }
+        header.addView(unreadLabel)
+        item(header, 14)
+
+        val results = section(gap = 0)
         watch(model.page.state) { page ->
-            results.listPage(page, "Чатов пока нет.", { model.load() }, { model.load(false) }) { chat ->
-                card {
-                    label(chat.adTitle)
-                    val preview = chat.lastMessage?.text?.take(140) ?: "Сообщений пока нет"
-                    label(preview)
-                    chat.lastMessage?.let { label(messageTime(it.createdAt), 13f) }
-                    if (chat.unreadCount > 0) label("Непрочитанных: ${chat.unreadCount}")
-                    action(chat.interlocutor.fullName, secondary = true) {
-                        go(R.id.thread, bundleOf("chatId" to chat.id))
-                    }
+            val unreadTotal = page.items.sumOf { it.unreadCount }
+            unreadLabel.isVisible = unreadTotal > 0
+            unreadLabel.text = pluralizeUnread(unreadTotal)
+            results.listPage(
+                page = page,
+                emptyIcon = R.drawable.ic_chat,
+                emptyTitle = "Чатов пока нет",
+                emptySubtitle = "Напишите продавцу из карточки объявления, чтобы договориться о встрече",
+                emptyActionLabel = "Перейти в ленту",
+                onEmptyAction = { go(R.id.feed) },
+                reload = { model.load() },
+                more = { model.load(false) },
+            ) { items ->
+                items.forEach { chat ->
+                    addView(
+                        context.chatRowCard(chat) {
+                            go(R.id.thread, bundleOf("chatId" to chat.id))
+                        },
+                        LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = context.dp(8) },
+                    )
                 }
             }
         }
@@ -159,38 +200,114 @@ class ChatsFragment : ScreenFragment("Чаты") {
     }
 }
 
+/**
+ * Экран 08 · Переписка
+ */
 class ThreadFragment : ScreenFragment("Переписка", back = true) {
     private val model by viewModels<ThreadViewModel>()
     private val chatId get() = requireArguments().getInt("chatId")
-    private var footer: LinearLayout? = null
+    private var pinnedAdHost: LinearLayout? = null
+    private var composerContainer: LinearLayout? = null
+    private var messageEdit: EditText? = null
+    private var sendBtn: FrameLayout? = null
+    private var readOnlyBanner: LinearLayout? = null
 
-    override fun createFooter(context: Context): View = LinearLayout(context).apply {
+    override fun createHeader(context: Context): View = LinearLayout(context).apply {
         orientation = LinearLayout.VERTICAL
-        setPadding(context.dp(20), context.dp(5), context.dp(20), 0)
-        footer = this
+        pinnedAdHost = this
+    }
+
+    override fun createFooter(context: Context): View {
+        val footer = context.pinnedFooterContainer().apply { isVisible = false }
+        val inner = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(context.dp(16), context.dp(10), context.dp(16), context.dp(10))
+        }
+
+        val banner = context.infoBannerView("Чат доступен только для чтения.", PolytechColors.TEXT_WARNING).apply {
+            isVisible = false
+        }
+        readOnlyBanner = banner
+        inner.addView(banner, LinearLayout.LayoutParams(-1, -2))
+
+        val row = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+        }
+
+        val edit = EditText(context).apply {
+            applyStyle(PolytechType.BODY_COMPACT, PolytechColors.TEXT_PRIMARY)
+            hint = "Сообщение…"
+            setHintTextColor(PolytechColors.TEXT_PLACEHOLDER)
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or InputType.TYPE_TEXT_FLAG_MULTI_LINE
+            maxLines = 4
+            minHeight = context.dp(44)
+            setPadding(context.dp(16), context.dp(10), context.dp(16), context.dp(10))
+            background = context.roundedDrawable(PolytechColors.BG_SURFACE_ALT, PolytechRadius.FULL.toFloat(), PolytechColors.BORDER_SUBTLE)
+            imeOptions = EditorInfo.IME_ACTION_SEND
+        }
+        messageEdit = edit
+        row.addView(edit, LinearLayout.LayoutParams(0, -2, 1f).apply { marginEnd = context.dp(10) })
+
+        val btn = FrameLayout(context).apply {
+            background = context.clickableRoundedDrawable(
+                PolytechColors.BG_ACCENT,
+                PolytechColors.BG_ACCENT_PRESSED,
+                PolytechRadius.FULL.toFloat(),
+                disabledColor = PolytechColors.BG_SURFACE_ALT,
+            )
+            isClickable = true
+            isFocusable = true
+        }
+        btn.addView(ImageView(context).apply {
+            setImageResource(R.drawable.ic_send)
+            contentDescription = "Отправить"
+            ImageViewCompat.setImageTintList(this, ColorStateList.valueOf(PolytechColors.TEXT_ON_ACCENT))
+        }, FrameLayout.LayoutParams(context.dp(20), context.dp(20), Gravity.CENTER))
+        sendBtn = btn
+        row.addView(btn, LinearLayout.LayoutParams(context.dp(44), context.dp(44)))
+
+        composerContainer = row
+        inner.addView(row, LinearLayout.LayoutParams(-1, -2))
+        footer.addView(inner)
+        return footer
     }
 
     override fun onDestroyView() {
-        footer = null
+        pinnedAdHost = null
+        composerContainer = null
+        messageEdit = null
+        sendBtn = null
+        readOnlyBanner = null
         super.onDestroyView()
     }
 
     override fun render(content: LinearLayout) {
-        val composer = checkNotNull(footer)
-        val warning = composer.notice()
-        val input = composer.input("Сообщение", InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_CAP_SENTENCES, model.draft)
-        val submit = composer.action("Отправить") {
-            if (input.validate(if (input.value.isNotBlank()) null else "Напишите сообщение")) {
-                model.send(chatId, input.value)
+        val edit = checkNotNull(messageEdit)
+        val btn = checkNotNull(sendBtn)
+        edit.setText(model.draft)
+        edit.doAfterTextChanged { model.draft = it?.toString().orEmpty() }
+
+        fun sendCurrent() {
+            val text = edit.text?.toString().orEmpty().trim()
+            if (text.isNotEmpty()) {
+                model.send(chatId, text)
             }
         }
-        input.edit.doAfterTextChanged { model.draft = it?.toString().orEmpty() }
+        btn.setOnClickListener { sendCurrent() }
+        edit.setOnEditorActionListener { _, actionId, _ ->
+            if (actionId == EditorInfo.IME_ACTION_SEND) {
+                sendCurrent()
+                true
+            } else false
+        }
 
         val scroll = checkNotNull(scrollFrame)
         fun atBottom(): Boolean = !scroll.canScrollVertically(1)
         fun markIfVisible() {
             if (scroll.isAttachedToWindow && viewLifecycleOwner.lifecycle.currentState
-                    .isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && atBottom()) {
+                    .isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) && atBottom()
+            ) {
                 model.markVisible(chatId)
             }
         }
@@ -198,16 +315,15 @@ class ThreadFragment : ScreenFragment("Переписка", back = true) {
         var priorMessages = emptyList<ChatMessage>()
         var followLatest = true
 
-        fun composerState() {
+        fun updateComposer() {
             val details = model.thread.value.details
             val blocked = details?.ad?.status == "hidden"
-            val sending = model.sending.state.value
-            composer.visibility = if (details != null) View.VISIBLE else View.GONE
-            input.container.visibility = if (blocked) View.GONE else View.VISIBLE
-            submit.visibility = if (blocked) View.GONE else View.VISIBLE
-            input.edit.isEnabled = sending !is RequestState.Loading
-            submit.isEnabled = sending !is RequestState.Loading
-            warning.notice(if (blocked) "Чат доступен только для чтения." else sending.feedback("Отправляем…"))
+            val sending = model.sending.state.value is RequestState.Loading
+            footerHost?.isVisible = details != null
+            composerContainer?.isVisible = !blocked
+            readOnlyBanner?.isVisible = blocked
+            edit.isEnabled = !sending
+            btn.isEnabled = !sending
         }
 
         watch(model.thread) { state ->
@@ -217,7 +333,7 @@ class ThreadFragment : ScreenFragment("Переписка", back = true) {
                 priorMessages.isNotEmpty() && state.messages.size > priorMessages.size
             val shouldFollow = followLatest || (atBottom() && !foundOlder)
             redraw(content, state)
-            composerState()
+            updateComposer()
             scroll.post {
                 if (shouldFollow) {
                     scroll.scrollTo(0, content.height)
@@ -232,13 +348,19 @@ class ThreadFragment : ScreenFragment("Переписка", back = true) {
             priorMessages = state.messages
         }
         watch(model.sending.state) { state ->
-            if (state is RequestState.Ready) {
-                model.sending.reset()
-                input.set("")
-                input.validate(null)
-                scroll.post { scroll.scrollTo(0, content.height) }
+            when (state) {
+                is RequestState.Ready -> {
+                    model.sending.reset()
+                    edit.setText("")
+                    scroll.post { scroll.scrollTo(0, content.height) }
+                }
+                is RequestState.Failed -> {
+                    showError(state.message)
+                    model.sending.reset()
+                }
+                else -> Unit
             }
-            composerState()
+            updateComposer()
         }
         repeatWhenVisible {
             model.fetch(chatId)
@@ -254,40 +376,137 @@ class ThreadFragment : ScreenFragment("Переписка", back = true) {
         removeAllViews()
         val details = state.details
         if (details == null) {
-            label(state.error ?: "Загружаем переписку…")
-            if (state.error != null) action("Повторить") { model.fetch(chatId) }
+            if (state.error != null) {
+                addView(
+                    context.emptyStateView(
+                        iconRes = R.drawable.ic_chat,
+                        title = "Не удалось открыть переписку",
+                        subtitle = state.error,
+                        actionLabel = "Повторить",
+                        onAction = { model.fetch(chatId) },
+                    ),
+                )
+            } else {
+                loadingView("Загружаем переписку…")
+            }
             return
         }
 
         val ownId = model.currentUserId
         val peer = if (ownId == details.buyer.id) details.seller else details.buyer
-        label(peer.fullName, 22f)
-        label("${details.ad.title} · ${formatPrice(details.ad.price)}")
-        if (details.ad.status == "active" || ownId == details.seller.id) {
-            action("К объявлению", secondary = true) { go(R.id.ad, bundleOf("adId" to details.ad.id)) }
+        val canOpenAd = details.ad.status == "active" || ownId == details.seller.id
+
+        topBar?.apply {
+            setTitle(peer.fullName)
+            setAvatar(peer.initials)
+            setRightIcon(R.drawable.ic_more, "Меню") {
+                val actions = buildList {
+                    if (canOpenAd) {
+                        add(SheetAction("Перейти к объявлению") {
+                            go(R.id.ad, bundleOf("adId" to details.ad.id))
+                        })
+                    }
+                    add(SheetAction("Обновить сообщения") { model.fetch(chatId) })
+                }
+                showDarkActionSheet(requireContext(), peer.fullName, actions)
+            }
         }
-        if (state.messages.isEmpty()) label("Сообщений пока нет.")
-        if (state.error != null) label(state.error)
+
+        pinnedAdHost?.let { host ->
+            host.removeAllViews()
+            host.addView(
+                context.chatPinnedAdBar(details.ad, canOpenAd) {
+                    go(R.id.ad, bundleOf("adId" to details.ad.id))
+                },
+                LinearLayout.LayoutParams(-1, -2),
+            )
+        }
+
+        if (state.error != null) {
+            item(context.infoBannerView(state.error, PolytechColors.TEXT_DANGER), 8)
+        }
+
         if (state.messages.size < state.total) {
-            action(if (state.loading) "Загрузка…" else "Загрузить более ранние", secondary = true) {
+            polytechButton(
+                if (state.loading) "Загрузка…" else "Загрузить более ранние",
+                PolytechButtonStyle.SECONDARY,
+                gap = 12,
+            ) {
                 model.fetch(chatId, older = true)
             }.isEnabled = !state.loading
         }
+
+        if (state.messages.isEmpty()) {
+            addView(
+                context.emptyStateView(
+                    iconRes = R.drawable.ic_chat,
+                    title = "Начните переписку",
+                    subtitle = "Напишите первое сообщение по объявлению «${details.ad.title}»",
+                ),
+            )
+            return
+        }
+
+        val maxBubblePx = minOf(
+            context.dp(256),
+            (context.resources.displayMetrics.widthPixels * 0.74f).toInt(),
+        )
+        var lastDay: LocalDate? = null
+
         state.messages.forEach { message ->
+            val day = messageDayKey(message.createdAt)
+            if (day != null && day != lastDay) {
+                lastDay = day
+                val sep = TextView(context).apply {
+                    text = daySeparatorLabel(day)
+                    applyStyle(PolytechType.CAPTION_MICRO, PolytechColors.TEXT_SECONDARY)
+                    setPadding(context.dp(12), context.dp(4), context.dp(12), context.dp(4))
+                    background = context.roundedDrawable(PolytechColors.BG_SURFACE, PolytechRadius.FULL.toFloat())
+                }
+                addView(sep, LinearLayout.LayoutParams(-2, -2).apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    topMargin = context.dp(6)
+                    bottomMargin = context.dp(10)
+                })
+            }
+
             val outgoing = ownId == message.senderId
-            val bubble = card {
-                label(message.text)
-                val status = if (!outgoing) "" else if (message.isRead) " · Прочитано" else " · Отправлено"
-                label(messageTime(message.createdAt) + status, 13f)
+            val bubble = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                background = context.bubbleDrawable(outgoing)
+                // Спека: padding 10dp 14dp; время в правом нижнем углу с воздухом 10dp снизу / 14dp справа
+                setPadding(context.dp(14), context.dp(10), context.dp(14), context.dp(10))
+                minimumWidth = context.dp(72)
             }
-            bubble.layoutParams = (bubble.layoutParams as LinearLayout.LayoutParams).apply {
-                marginStart = if (outgoing) context.dp(36) else 0
-                marginEnd = if (outgoing) 0 else context.dp(36)
+
+            bubble.addView(TextView(context).apply {
+                text = message.text
+                applyStyle(
+                    PolytechType.BODY_COMPACT,
+                    if (outgoing) PolytechColors.TEXT_ON_ACCENT else PolytechColors.TEXT_PRIMARY,
+                )
+                maxWidth = maxBubblePx - context.dp(28)
+            }, LinearLayout.LayoutParams(-2, -2))
+
+            val timeText = bubbleTime(message.createdAt)
+            bubble.addView(TextView(context).apply {
+                text = timeText
+                applyStyle(
+                    PolytechType.CAPTION_MICRO,
+                    if (outgoing) PolytechColors.OUTGOING_TIME else PolytechColors.TEXT_SECONDARY,
+                )
+                gravity = Gravity.END
+            }, LinearLayout.LayoutParams(-1, -2).apply {
+                topMargin = context.dp(6)
+                gravity = Gravity.END
+            })
+
+            addView(bubble, LinearLayout.LayoutParams(-2, -2).apply {
                 gravity = if (outgoing) Gravity.END else Gravity.START
-            }
-            if (outgoing) bubble.setCardBackgroundColor(ColorStateList.valueOf(
-                MaterialColors.getColor(this, MaterialR.attr.colorSecondaryContainer),
-            ))
+                bottomMargin = context.dp(8)
+                marginStart = if (outgoing) context.dp(48) else 0
+                marginEnd = if (outgoing) 0 else context.dp(48)
+            })
         }
     }
 }

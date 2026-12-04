@@ -1,0 +1,45 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Поверхности и границы (Soft Graphite · Polytech Ecosystem) -->
+    <color name="colorBgNav">#141417</color>
+    <color name="colorBgCanvas">#1B1B1F</color>
+    <color name="colorBgSurface">#232329</color>
+    <color name="colorBgSurfaceAlt">#2C2C34</color>
+    <color name="colorBgElevated">#35353F</color>
+    <color name="colorBorderSubtle">#3E3E4A</color>
+    <color name="colorBorderAccent">#5E6CEB</color>
+    <color name="colorBorderDanger">#EC5B67</color>
+
+    <!-- Текст и иконки -->
+    <color name="colorTextPrimary">#F4F4F7</color>
+    <color name="colorTextSecondary">#9B9BAA</color>
+    <color name="colorTextMuted">#727282</color>
+    <color name="colorTextPlaceholder">#A69B9BAA</color>
+    <color name="colorTextOnAccent">#FFFFFF</color>
+    <color name="colorTextAccent">#7B88F5</color>
+
+    <!-- Акценты и семантика -->
+    <color name="colorBgAccent">#5E6CEB</color>
+    <color name="colorBgAccentPressed">#4C59D8</color>
+    <color name="colorBgAccentSoft">#262A4A</color>
+
+    <color name="colorTextCyan">#3BC6C9</color>
+    <color name="colorBgCyanSoft">#1B373A</color>
+
+    <color name="colorTextSuccess">#34C77B</color>
+    <color name="colorBgSuccessSoft">#1A3528</color>
+
+    <color name="colorBgDanger">#EC5B67</color>
+    <color name="colorBgDangerPressed">#D44A56</color>
+    <color name="colorTextDanger">#EC5B67</color>
+    <color name="colorBgDangerSoft">#3D2126</color>
+
+    <color name="colorTextWarning">#F29F3D</color>
+    <color name="colorBgWarningSoft">#3A2D1D</color>
+
+    <color name="colorTextViolet">#A875F7</color>
+    <color name="colorBgVioletSoft">#2F2542</color>
+
+    <color name="colorTextPink">#E659A1</color>
+    <color name="colorBgPinkSoft">#3B2132</color>
+</resources>
