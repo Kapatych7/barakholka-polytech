@@ -15,23 +15,46 @@ import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.NavHostFragment
-import com.google.android.material.bottomnavigation.BottomNavigationView
 import kotlinx.coroutines.launch
+import ru.mospolytech.barakholka.ui.PolytechBottomNav
+import ru.mospolytech.barakholka.ui.PolytechColors
 
 class MainActivity : AppCompatActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        WindowCompat.getInsetsController(window, window.decorView).isAppearanceLightNavigationBars = true
+        val insetsController = WindowCompat.getInsetsController(window, window.decorView)
+        insetsController.isAppearanceLightStatusBars = false
+        insetsController.isAppearanceLightNavigationBars = false
 
-        val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        val contents = FragmentContainerView(this).apply { id = R.id.nav_host }
-        val tabs = BottomNavigationView(this).apply {
-            menu.add(0, R.id.feed, 0, "Лента").setIcon(R.drawable.ic_feed)
-            menu.add(0, R.id.editor, 1, "Создать").setIcon(R.drawable.ic_add)
-            menu.add(0, R.id.chats, 2, "Чаты").setIcon(R.drawable.ic_chat)
-            menu.add(0, R.id.profile, 3, "Профиль").setIcon(R.drawable.ic_profile)
+        val app = application as MarketplaceApplication
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(PolytechColors.BG_CANVAS)
+            clipChildren = false
+            clipToPadding = false
         }
+        val contents = FragmentContainerView(this).apply { id = R.id.nav_host }
+
+        var navController: androidx.navigation.NavController? = null
+        val tabs = PolytechBottomNav(this) { tabId ->
+            val nav = navController ?: return@PolytechBottomNav
+            if (nav.currentDestination?.id == tabId) return@PolytechBottomNav
+            if (tabId == R.id.editor) {
+                nav.navigate(
+                    R.id.editor,
+                    null,
+                    NavOptions.Builder().setLaunchSingleTop(true).build(),
+                )
+            } else {
+                nav.navigate(
+                    tabId,
+                    null,
+                    NavOptions.Builder().setPopUpTo(R.id.feed, false).setLaunchSingleTop(true).build(),
+                )
+            }
+        }
+
         root.addView(contents, LinearLayout.LayoutParams(-1, 0, 1f))
         root.addView(tabs, LinearLayout.LayoutParams(-1, -2))
         ViewCompat.setOnApplyWindowInsetsListener(root) { view, insets ->
@@ -50,37 +73,56 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         val controller = host.navController
-        controller.addOnDestinationChangedListener { _, destination, args ->
-            val item = tabs.menu.findItem(destination.id)
-            val showTab = item != null && (destination.id != R.id.editor || args?.getInt("adId", 0) == 0)
+        navController = controller
+
+        val topLevelTabs = setOf(R.id.feed, R.id.chats, R.id.profile)
+        controller.addOnDestinationChangedListener { _, destination, _ ->
+            val showTab = destination.id in topLevelTabs
             tabs.visibility = if (showTab) View.VISIBLE else View.GONE
-            if (showTab) item?.isChecked = true
+            if (showTab) {
+                tabs.setSelectedTab(destination.id)
+                refreshUnreadBadge(app)
+            }
         }
-        val sessions = (application as MarketplaceApplication).sessions
+
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
-                sessions.session.collect { session ->
-                    val current = controller.currentDestination ?: return@collect
-                    val inAuth = current.hierarchy.any { it.id == R.id.auth }
-                    when {
-                        session != null && inAuth -> controller.navigate(
-                            R.id.feed, null, NavOptions.Builder().setPopUpTo(R.id.auth, true).build(),
-                        )
-                        session == null && !inAuth -> controller.navigate(
-                            R.id.auth, null, NavOptions.Builder().setPopUpTo(R.id.marketplace, false).build(),
-                        )
+                launch {
+                    app.sessions.session.collect { session ->
+                        val current = controller.currentDestination ?: return@collect
+                        val inAuth = current.hierarchy.any { it.id == R.id.auth }
+                        when {
+                            session != null && inAuth -> {
+                                refreshUnreadBadge(app)
+                                controller.navigate(
+                                    R.id.feed, null, NavOptions.Builder().setPopUpTo(R.id.auth, true).build(),
+                                )
+                            }
+                            session == null && !inAuth -> {
+                                app.unreadChatsCount.value = 0
+                                controller.navigate(
+                                    R.id.auth, null, NavOptions.Builder().setPopUpTo(R.id.marketplace, false).build(),
+                                )
+                            }
+                        }
+                    }
+                }
+                launch {
+                    app.unreadChatsCount.collect { count ->
+                        tabs.setUnreadCount(count)
                     }
                 }
             }
         }
-        tabs.setOnItemSelectedListener { item ->
-            if (controller.currentDestination?.id != item.itemId) {
-                controller.navigate(
-                    item.itemId, null,
-                    NavOptions.Builder().setPopUpTo(R.id.feed, false).setLaunchSingleTop(true).build(),
-                )
+    }
+
+    private fun refreshUnreadBadge(app: MarketplaceApplication) {
+        if (app.sessions.session.value == null) return
+        lifecycleScope.launch {
+            runCatching {
+                val page = app.api.chats(0)
+                app.unreadChatsCount.value = page.items.sumOf { it.unreadCount }
             }
-            true
         }
     }
 }

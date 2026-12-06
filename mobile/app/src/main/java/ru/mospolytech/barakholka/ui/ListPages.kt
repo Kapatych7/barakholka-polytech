@@ -1,13 +1,16 @@
 package ru.mospolytech.barakholka.ui
 
+import android.view.Gravity
 import android.view.View
 import android.widget.LinearLayout
+import android.widget.ProgressBar
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import ru.mospolytech.barakholka.R
 import ru.mospolytech.barakholka.data.Page
 import ru.mospolytech.barakholka.data.displayMessage
 
@@ -48,27 +51,76 @@ class PagedList<T>(private val scope: CoroutineScope, private val key: (T) -> In
     }
 }
 
+internal fun LinearLayout.loadingView(text: String = "Загрузка…") {
+    val box = LinearLayout(context).apply {
+        orientation = LinearLayout.VERTICAL
+        gravity = Gravity.CENTER_HORIZONTAL
+        setPadding(context.dp(16), context.dp(36), context.dp(16), context.dp(36))
+    }
+    box.addView(ProgressBar(context).apply {
+        indeterminateTintList = android.content.res.ColorStateList.valueOf(PolytechColors.BG_ACCENT)
+    }, LinearLayout.LayoutParams(context.dp(28), context.dp(28)).apply { bottomMargin = context.dp(10) })
+    box.addView(android.widget.TextView(context).apply {
+        this.text = text
+        applyStyle(PolytechType.CAPTION_REGULAR, PolytechColors.TEXT_SECONDARY)
+    })
+    addView(box, LinearLayout.LayoutParams(-1, -2))
+}
+
 internal fun <T> LinearLayout.listPage(
     page: ListPage<T>,
-    empty: String,
+    emptyIcon: Int = R.drawable.ic_search,
+    emptyTitle: String,
+    emptySubtitle: String = "",
+    emptyActionLabel: String? = null,
+    onEmptyAction: (() -> Unit)? = null,
     reload: () -> Unit,
     more: () -> Unit,
-    show: LinearLayout.(T) -> Unit,
+    show: LinearLayout.(List<T>) -> Unit,
 ) {
     removeAllViews()
     if (page.items.isEmpty()) {
-        label(when {
-            page.loading -> "Загрузка…"
-            page.error != null -> page.error
-            else -> empty
-        }).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        when {
+            page.loading -> loadingView("Загрузка…")
+            page.error != null -> addView(
+                context.emptyStateView(
+                    iconRes = R.drawable.ic_flag,
+                    title = "Не удалось загрузить",
+                    subtitle = page.error,
+                    actionLabel = "Повторить",
+                    onAction = reload,
+                ),
+                LinearLayout.LayoutParams(-1, -2),
+            )
+            else -> addView(
+                context.emptyStateView(
+                    iconRes = emptyIcon,
+                    title = emptyTitle,
+                    subtitle = emptySubtitle,
+                    actionLabel = emptyActionLabel,
+                    onAction = onEmptyAction,
+                ),
+                LinearLayout.LayoutParams(-1, -2),
+            )
+        }
+        return
     }
-    page.items.forEach { show(it) }
+    show(page.items)
     if (page.error != null) {
-        if (page.items.isNotEmpty()) label(page.error)
-        action("Повторить", secondary = true, click = reload)
+        addView(context.infoBannerView(page.error, PolytechColors.TEXT_DANGER), LinearLayout.LayoutParams(-1, -2).apply {
+            topMargin = context.dp(8)
+            bottomMargin = context.dp(8)
+        })
+        polytechButton("Повторить", PolytechButtonStyle.SECONDARY, gap = 8, onClick = reload)
     } else if (page.hasMore) {
-        action(if (page.loading) "Загрузка…" else "Показать ещё", secondary = true, click = more)
-            .isEnabled = !page.loading
+        polytechButton(
+            if (page.loading) "Загрузка…" else "Показать ещё",
+            PolytechButtonStyle.SECONDARY,
+            gap = 8,
+            onClick = more,
+        ).apply {
+            isEnabled = !page.loading
+            (layoutParams as LinearLayout.LayoutParams).topMargin = context.dp(8)
+        }
     }
 }

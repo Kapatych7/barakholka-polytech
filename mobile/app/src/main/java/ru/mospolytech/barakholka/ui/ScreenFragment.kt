@@ -1,8 +1,6 @@
 package ru.mospolytech.barakholka.ui
 
 import android.content.Context
-import android.content.res.ColorStateList
-import android.graphics.Typeface
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -17,43 +15,68 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.navigation.NavOptions
 import androidx.navigation.fragment.findNavController
-import com.google.android.material.R as MaterialR
-import com.google.android.material.appbar.MaterialToolbar
-import com.google.android.material.button.MaterialButton
-import com.google.android.material.card.MaterialCardView
-import com.google.android.material.color.MaterialColors
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.launch
+import ru.mospolytech.barakholka.R
 
-abstract class ScreenFragment(private val title: String, private val back: Boolean = false) : Fragment() {
+abstract class ScreenFragment(
+    private val title: String,
+    private val back: Boolean = false,
+    private val closeIcon: Boolean = false,
+) : Fragment() {
     protected val adId: Int get() = arguments?.getInt("adId") ?: 0
     private var page: LinearLayout? = null
     protected var scrollFrame: ScrollView? = null
         private set
+    protected var topBar: PolytechTopBar? = null
+        private set
+    protected var headerHost: LinearLayout? = null
+        private set
+    protected var footerHost: LinearLayout? = null
+        private set
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, state: Bundle?): View {
         val context = requireContext()
-        val root = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-        if (showBack()) {
-            val toolbar = MaterialToolbar(context).apply {
-                setTitle(this@ScreenFragment.title)
-                setNavigationIcon(androidx.appcompat.R.drawable.abc_ic_ab_back_material)
-                navigationContentDescription = "Назад"
-                setNavigationOnClickListener { findNavController().popBackStack() }
+        val root = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(PolytechColors.BG_CANVAS)
+        }
+        if (showTopBar()) {
+            val bar = PolytechTopBar(context).apply {
+                setTitle(screenTitle())
+                if (showNavIcon()) {
+                    val icon = if (useCloseIcon()) R.drawable.ic_close else R.drawable.ic_back
+                    val desc = if (useCloseIcon()) "Закрыть" else "Назад"
+                    setNavigation(icon, desc) { onNavigateBack() }
+                }
             }
-            root.addView(toolbar, LinearLayout.LayoutParams(-1, context.dp(56)))
+            topBar = bar
+            root.addView(bar, LinearLayout.LayoutParams(-1, -2))
+        }
+        val pinnedHeader = createHeader(context)
+        if (pinnedHeader != null) {
+            headerHost = pinnedHeader as? LinearLayout
+            root.addView(pinnedHeader, LinearLayout.LayoutParams(-1, -2))
         }
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(context.dp(20), context.dp(16), context.dp(20), context.dp(24))
+            val padH = context.dp(horizontalPaddingDp())
+            val padTop = context.dp(topPaddingDp())
+            val padBottom = context.dp(bottomPaddingDp())
+            setPadding(padH, padTop, padH, padBottom)
         }
         val scroll = ScrollView(context).apply {
             isFillViewport = true
+            overScrollMode = View.OVER_SCROLL_NEVER
             addView(content, ViewGroup.LayoutParams(-1, -2))
         }
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-        createFooter(context)?.let { root.addView(it, LinearLayout.LayoutParams(-1, -2)) }
+        val pinnedFooter = createFooter(context)
+        if (pinnedFooter != null) {
+            footerHost = pinnedFooter as? LinearLayout
+            root.addView(pinnedFooter, LinearLayout.LayoutParams(-1, -2))
+        }
         scrollFrame = scroll
         page = content
         return root
@@ -66,6 +89,9 @@ abstract class ScreenFragment(private val title: String, private val back: Boole
     override fun onDestroyView() {
         page = null
         scrollFrame = null
+        topBar = null
+        headerHost = null
+        footerHost = null
         super.onDestroyView()
     }
 
@@ -75,8 +101,28 @@ abstract class ScreenFragment(private val title: String, private val back: Boole
         findNavController().navigate(destination, args, NavOptions.Builder().setLaunchSingleTop(true).build())
     }
 
+    protected open fun screenTitle(): String = title
+    protected open fun showTopBar(): Boolean = showBack()
     protected open fun showBack(): Boolean = back
+    protected open fun showNavIcon(): Boolean = showBack()
+    protected open fun useCloseIcon(): Boolean = closeIcon
+    protected open fun onNavigateBack() {
+        findNavController().popBackStack()
+    }
+    protected open fun horizontalPaddingDp(): Int = 16
+    protected open fun topPaddingDp(): Int = 12
+    protected open fun bottomPaddingDp(): Int = 20
+    protected open fun createHeader(context: Context): View? = null
     protected open fun createFooter(context: Context): View? = null
+
+    protected fun showError(message: String?) {
+        val text = message?.takeIf { it.isNotBlank() } ?: return
+        view?.showStyledSnackbar(text, isError = true)
+    }
+
+    protected fun showInfo(message: String) {
+        view?.showStyledSnackbar(message, isError = false)
+    }
 
     protected fun <T> watch(flow: Flow<T>, render: (T) -> Unit) {
         repeatWhenVisible { flow.collect { render(it) } }
@@ -87,52 +133,45 @@ abstract class ScreenFragment(private val title: String, private val back: Boole
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED, action)
         }
     }
-
 }
-
-fun Context.dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
 
 internal fun LinearLayout.item(view: View, gap: Int = 10) {
     addView(view, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = context.dp(gap) })
 }
 
-internal fun LinearLayout.heading(text: String): TextView = TextView(context).apply {
+internal fun LinearLayout.heading(text: String, gap: Int = 14): TextView = TextView(context).apply {
     this.text = text
-    textSize = 30f
-    setTypeface(typeface, Typeface.BOLD)
-    setTextColor(MaterialColors.getColor(this@heading, MaterialR.attr.colorOnSurface))
+    applyStyle(PolytechType.HEADING_H1, PolytechColors.TEXT_PRIMARY)
     ViewCompat.setAccessibilityHeading(this, true)
-}.also { item(it, 14) }
+}.also { item(it, gap) }
 
-internal fun LinearLayout.label(text: String, size: Float = 16f): TextView = TextView(context).apply {
+internal fun LinearLayout.sectionTitle(text: String, gap: Int = 10): TextView = TextView(context).apply {
     this.text = text
-    textSize = size
-    setTextColor(MaterialColors.getColor(this@label, MaterialR.attr.colorOnSurfaceVariant))
-}.also { item(it) }
+    applyStyle(PolytechType.BODY_MEDIUM, PolytechColors.TEXT_PRIMARY)
+}.also { item(it, gap) }
 
-internal fun LinearLayout.action(text: String, secondary: Boolean = false, click: () -> Unit): MaterialButton {
-    val style = if (secondary) MaterialR.attr.materialButtonOutlinedStyle else MaterialR.attr.materialButtonStyle
-    return MaterialButton(context, null, style).apply {
-        this.text = text
-        isAllCaps = false
-        minHeight = context.dp(48)
-        setOnClickListener { click() }
-    }.also { item(it, 6) }
-}
+internal fun LinearLayout.label(
+    text: String,
+    style: PolytechType = PolytechType.BODY_REGULAR,
+    color: Int = PolytechColors.TEXT_SECONDARY,
+    gap: Int = 8,
+): TextView = TextView(context).apply {
+    this.text = text
+    applyStyle(style, color)
+}.also { item(it, gap) }
 
-internal fun LinearLayout.card(build: LinearLayout.() -> Unit): MaterialCardView {
-    val outer = MaterialCardView(context).apply {
-        radius = context.dp(16).toFloat()
-        strokeWidth = context.dp(1)
-        strokeColor = MaterialColors.getColor(this@card, MaterialR.attr.colorOutlineVariant)
-        setCardBackgroundColor(ColorStateList.valueOf(MaterialColors.getColor(this@card, MaterialR.attr.colorSurface)))
-    }
-    val contents = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        setPadding(context.dp(14), context.dp(14), context.dp(14), context.dp(6))
-        build()
-    }
-    outer.addView(contents, ViewGroup.LayoutParams(-1, -2))
-    item(outer, 12)
-    return outer
-}
+internal fun LinearLayout.section(gap: Int = 10): LinearLayout = LinearLayout(context).apply {
+    orientation = LinearLayout.VERTICAL
+}.also { item(it, gap) }
+
+internal fun LinearLayout.surfaceCard(
+    radiusDp: Float = PolytechRadius.LG.toFloat(),
+    paddingDp: Int = 14,
+    gap: Int = 12,
+    build: LinearLayout.() -> Unit,
+): LinearLayout = LinearLayout(context).apply {
+    orientation = LinearLayout.VERTICAL
+    setPadding(context.dp(paddingDp), context.dp(paddingDp), context.dp(paddingDp), context.dp(paddingDp))
+    background = context.roundedDrawable(PolytechColors.BG_SURFACE, radiusDp, PolytechColors.BORDER_SUBTLE)
+    build()
+}.also { item(it, gap) }
